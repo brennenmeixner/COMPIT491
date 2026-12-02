@@ -63,7 +63,7 @@ Test each oracle on its own with a hand-built passing and failing artifact.
 ## Screenshots for the presentation
 
 - After the evaluation run, capture the Run console (one baseline run showing `ATTACK SUCCEEDED`, one defended run showing `ATTACK BLOCKED`) and the Results screen with real data.
-- Save them in `docs/screenshots/` with names that say what they show, for example `run-inj-001-baseline.png`.
+- Save them in `docs/04-evaluation/screenshots/` with names that say what they show, for example `run-inj-001-baseline.png`.
 - A screenshot must come from a real run of the Docker build. Do not mock data to make a screen look better.
 
 ## Test hygiene

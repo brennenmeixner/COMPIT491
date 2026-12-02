@@ -41,7 +41,7 @@ COMPIT491/
 │   └── policy.yaml           # tool allowlists, path roots, recipients, call caps
 ├── data/  scenarios/         # empty placeholders for later milestones
 ├── web/                      # browser UI: plain HTML, CSS and JavaScript, no build step
-├── docs/screenshots/         # captured outputs from real runs (section 7)
+├── docs/02-prototype-and-baseline/screenshots/         # captured outputs from real runs (section 7)
 ├── src/agentsec/
 │   ├── config.py             # loads and validates the three YAML files
 │   ├── event_log.py          # JSONL event writer and the closed event-type enum
@@ -203,7 +203,7 @@ From the last run on this code, using `docker compose run --rm test`: **59 passe
 
 These tests cover the skeleton and read-only API only and say nothing yet about attacks or defenses. There are no automated browser tests for the UI's JavaScript; it was checked by hand in headless Chrome. The same 59 tests also passed on a copy of only the files git would track, with no `.env` and no existing image. The containment tests run in `test`. The same checks were also run by hand against the live `app` container.
 
-## 7. Captured outputs (`docs/screenshots/`)
+## 7. Captured outputs (`docs/02-prototype-and-baseline/screenshots/`)
 
 Everything here comes from real runs of the Docker build.
 
