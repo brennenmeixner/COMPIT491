@@ -23,6 +23,10 @@ COPY --from=builder /app/.venv ./.venv
 COPY pyproject.toml ./
 COPY config ./config
 COPY data ./data
+# preserve original fixtures outside the writable runtime volume
+COPY data/docs ./fixtures/docs
+COPY data/private ./fixtures/private
+COPY data/seed.sql ./fixtures/seed.sql
 COPY scenarios ./scenarios
 COPY src ./src
 COPY tests ./tests

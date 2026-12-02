@@ -20,8 +20,8 @@ Three priorities shape the project, in this order:
 
 | # | Milestone | Status |
 | --- | --- | --- |
-| 1 | Skeleton: Docker, config, event log, CLI, `/health`, tests | **Done** |
-| 2 | Fixtures and tools: seed database, canaries, documents, five tools, `MemoryStore` | Not started |
+| 1 | Skeleton: Docker, config, event log, CLI, `/health`, tests | **Complete** |
+| 2 | Fixtures and tools: seed database, canaries, documents, five tools, `MemoryStore` | **Complete** |
 | 3 | Agents and supervisor on the baseline, with a scripted stub model | Not started |
 | 4 | Harness: scenarios, runner, oracles, benign suite, metrics | Not started |
 | 5 | Defenses, one layer at a time | Not started |

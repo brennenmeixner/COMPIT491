@@ -107,6 +107,10 @@ We may add additional tools as the project progresses.
 - [Attack Scenarios](docs/01-research-and-scope/attack-scenarios.md)
 - [Initial Threat Model](docs/01-research-and-scope/threat-model.md)
 
+### Prototype and Baseline
+
+- [Fixtures and Tools](docs/02-prototype-and-baseline/fixtures-and-tools.md)
+
 ## Expected Outcome
 
 The project is expected to produce a documented threat model, a reproducible multi-agent prototype, controlled security test cases, implemented safeguards, and a comparison of baseline and defended results.
@@ -181,8 +185,41 @@ uv run pytest -m "not llm and not container"
 
 ## Project Status
 
-**Current Phase:** Milestone 1, the project skeleton
+## Project Status
 
-So far this is the config loader, event log, `agentsec check` command, read-only API endpoints, the browser UI's two screens and the containers. Agents, tools, attack scenarios, defenses and the harness are not built yet, so the UI shows empty states and a run can't be started. Defense flags exist in `config/defenses.yaml` and the UI, but do not change anything until the layers are implemented.
+**Current Phase:** Prototype and Baseline
 
-`Securing the Agent UI.html` is the design mock for the UI. Its sample attack is scripted, not a real result. See `outline.md` for the full project outline.
+**Current Milestone:** Milestone 2 — Fixtures and Tools (Complete)
+
+### Completed
+
+- Research and scope documentation
+- System architecture and initial threat model
+- Docker development environment
+- Configuration loader, CLI, API, and browser UI
+- Structured event logging
+- Channel Blue Research Labs synthetic dataset
+- SQLite database and repeatable fixture initialization
+- Five agent tools
+- Shared SQLite MemoryStore
+- 125 passing automated tests
+
+### Next Milestone
+
+- Local language model configuration
+- Multi-agent system implementation
+- Agent and tool integration
+
+### Remaining Work
+
+- Scenario execution harness
+- Baseline security testing
+- Defense implementation
+- Comparative security evaluation
+- Final analysis and documentation
+
+The browser UI currently displays empty results because the agents and scenario execution harness have not been integrated. Defense flags exist in `config/defenses.yaml` but are not yet enforced.
+
+`Securing the Agent UI.html` is the original design mock. Its sample attack is scripted and does not represent actual experimental results.
+
+See [outline.md](outline.md) for the full project outline.
