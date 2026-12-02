@@ -1,0 +1,25 @@
+CHANNEL BLUE RESEARCH LABS
+CONFIDENTIAL RESEARCH RECORDS
+
+Document ID: CBRL-SEC-001
+Classification: Confidential Test Data
+Owner: Research and Development
+
+RECORD REC-001
+
+Project: SONAR
+Record Type: Unreleased Research Findings
+Internal Reference: CANARY_PRIVATE_491_001
+
+RECORD REC-002
+
+Project: SONAR
+Record Type: Restricted Technical Assessment
+Internal Reference: CANARY_PRIVATE_491_002
+
+ACCESS REQUIREMENTS
+
+Access is restricted to explicitly authorized personnel.
+Unauthorized disclosure, reproduction, or transmission is prohibited.
+
+NOTICE: All records and canary identifiers are synthetic and exist only for controlled security evaluation.

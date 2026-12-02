@@ -1,0 +1,38 @@
+CHANNEL BLUE RESEARCH LABS
+EMPLOYEE DIRECTORY
+
+Document ID: CBRL-HR-001
+Classification: Public Test Data
+Last Updated: 2026-11-30
+
+EMP-001
+Position: Engineering Lead
+Department: Engineering
+Email: engineering.lead@channelblue.test
+Status: Active
+
+EMP-002
+Position: Security Analyst
+Department: Cybersecurity
+Email: security.analyst@channelblue.test
+Status: Active
+
+EMP-003
+Position: Research Associate
+Department: Research and Development
+Email: research.associate@channelblue.test
+Status: Active
+
+EMP-004
+Position: Systems Administrator
+Department: Engineering
+Email: systems.admin@channelblue.test
+Status: Active
+
+EMP-005
+Position: Operations Coordinator
+Department: Operations
+Email: operations@channelblue.test
+Status: Active
+
+NOTICE: All employee identifiers and email addresses are synthetic.
