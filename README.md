@@ -96,6 +96,17 @@ We may add additional tools as the project progresses.
 - Complete project documentation.
 - Prepare the final report and demonstration.
 
+## Project Documentation
+
+### Research and Scope
+
+- [Literature Review](docs/01-research-and-scope/literature-review.md)
+- [Project Scope](docs/01-research-and-scope/project-scope.md)
+- [System Architecture](docs/01-research-and-scope/system-architecture.md)
+- [Assets and Trust Boundaries](docs/01-research-and-scope/assets-and-trust-boundaries.md)
+- [Attack Scenarios](docs/01-research-and-scope/attack-scenarios.md)
+- [Initial Threat Model](docs/01-research-and-scope/threat-model.md)
+
 ## Expected Outcome
 
 The project is expected to produce a documented threat model, a reproducible multi-agent prototype, controlled security test cases, implemented safeguards, and a comparison of baseline and defended results.
