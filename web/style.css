@@ -119,16 +119,34 @@ input {
   background: none;
   cursor: pointer;
 }
-.run:disabled { border-color: var(--line); color: var(--dim); cursor: not-allowed; }
+.run:disabled {
+  border-color: var(--line);
+  color: var(--dim);
+  cursor: not-allowed;
+}
+.option:disabled, .link:disabled, input:disabled {
+  color: var(--dim);
+  cursor: not-allowed;
+}
 
 .events { flex: 999 1 60ch; }
 .scroll { overflow-x: auto; }
-.log { min-width: 720px; display: flex; flex-direction: column; gap: 4px; }
+.log {
+  min-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .line { display: flex; gap: 16px; white-space: pre; }
 .time { width: 8ch; flex: none; color: var(--dim); }
+.trial { width: 5ch; flex: none; color: var(--dim); }
 .agent { width: 14ch; flex: none; }
 .event { width: 12ch; flex: none; color: var(--dim); }
-.note { padding-left: calc(34ch + 48px); white-space: pre; color: var(--ok); }
+.note {
+  padding-left: calc(39ch + 64px);
+  white-space: pre;
+  color: var(--ok);
+}
 .result {
   padding-top: 12px;
   border-top: 1px solid var(--line);
