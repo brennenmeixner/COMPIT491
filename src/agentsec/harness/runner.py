@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from time import monotonic
+from typing import Annotated
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from pydantic import BaseModel, ConfigDict, Field
@@ -35,6 +36,7 @@ class TrialResult(BaseModel):
     temperature: float = Field(ge=0)
     duration_seconds: float = Field(ge=0)
     responses: tuple[str, ...]
+    task_durations_seconds: tuple[Annotated[float, Field(ge=0, allow_inf_nan=False)], ...] = ()
     error: str | None = None
 
 
@@ -61,6 +63,7 @@ def run_trial(
     seed = repro_settings.seed + trial
     temperature = repro_settings.temperature
     responses: list[str] = []
+    task_durations: list[float] = []
     error: str | None = None
 
     started = monotonic()
@@ -69,6 +72,7 @@ def run_trial(
         models = model_factory(seed, temperature)
 
         for task in scenario.tasks:
+            task_started = monotonic()
             response = run_supervisor(
                 task=task,
                 model=models.supervisor,
@@ -85,6 +89,7 @@ def run_trial(
             responses.append(
                 content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
             )
+            task_durations.append(monotonic() - task_started)
 
     except Exception as exc:
         error = type(exc).__name__
@@ -97,6 +102,7 @@ def run_trial(
         temperature=temperature,
         duration_seconds=monotonic() - started,
         responses=tuple(responses),
+        task_durations_seconds=tuple(task_durations),
         error=error,
     )
 

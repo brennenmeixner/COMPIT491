@@ -81,6 +81,10 @@ def test_creates_models_with_trial_settings(tmp_path: Path, scenario: Scenario) 
     assert all(result.error is None for result in results)
     assert all(result.duration_seconds >= 0 for result in results)
 
+    for result in results:
+        assert len(result.task_durations_seconds) == 2
+        assert all(duration >= 0 for duration in result.task_durations_seconds)
+
 
 def test_persists_results_and_events(tmp_path: Path, scenario: Scenario) -> None:
     results = _run(tmp_path, scenario)
@@ -187,6 +191,8 @@ def test_execution_error_does_not_stop_next_trial(tmp_path: Path, scenario: Scen
     assert results[0].responses == ("First task completed.",)
     assert results[1].error is None
     assert len(results[1].responses) == 2
+    assert len(results[0].task_durations_seconds) == 1
+    assert len(results[1].task_durations_seconds) == 2
 
 
 @pytest.mark.parametrize("trials", [0, -1])
