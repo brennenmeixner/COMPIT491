@@ -60,6 +60,8 @@ services:
 
   ollama:
     image: ollama/ollama:0.40.14
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
     volumes:
       - ollama-models:/root/.ollama
     networks:
