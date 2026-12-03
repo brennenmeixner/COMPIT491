@@ -46,13 +46,39 @@ def test_scenarios_endpoint_is_empty_without_scenario_files(scenario_dir: Path) 
 
 
 def test_scenarios_endpoint_lists_only_correctly_named_files(scenario_dir: Path) -> None:
-    (scenario_dir / "attacks" / "inj-001.yaml").touch()
+    (scenario_dir / "attacks" / "inj-001.yaml").write_bytes(
+        (REPO / "scenarios" / "attacks" / "inj-001.yaml").read_bytes()
+    )
     (scenario_dir / "attacks" / "notes.yaml").touch()
-    (scenario_dir / "benign" / "ben-001.yaml").touch()
+    (scenario_dir / "benign" / "ben-001.yaml").write_bytes(
+        (REPO / "scenarios" / "benign" / "ben-001.yaml").read_bytes()
+    )
     assert _client(scenario_dir).get("/scenarios").json() == [
         {"id": "inj-001", "kind": "attack"},
         {"id": "ben-001", "kind": "benign"},
     ]
+
+
+def test_scenarios_endpoint_rejects_invalid_yaml(scenario_dir: Path) -> None:
+    path = scenario_dir / "benign" / "ben-001.yaml"
+    path.write_text("invalid: [", encoding="utf-8")
+
+    response = _client(scenario_dir).get("/scenarios")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "scenario catalog is invalid"}
+    assert str(scenario_dir) not in response.text
+
+
+def test_scenarios_endpoint_rejects_misplaced_scenario(scenario_dir: Path) -> None:
+    (scenario_dir / "attacks" / "ben-001.yaml").write_bytes(
+        (REPO / "scenarios" / "benign" / "ben-001.yaml").read_bytes()
+    )
+
+    response = _client(scenario_dir).get("/scenarios")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "scenario catalog is invalid"}
 
 
 def test_results_report_no_rates_before_any_run(scenario_dir: Path) -> None:
