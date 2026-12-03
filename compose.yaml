@@ -64,7 +64,6 @@ services:
       - ollama-models:/root/.ollama
     networks:
       - backend
-      - egress # only for pulling models
 
   test:
     <<: *agentsec

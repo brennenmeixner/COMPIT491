@@ -118,18 +118,16 @@ The toggles have no effect on anything yet, because no defense layer exists. All
  =========|================================  backend network (internal, no route out)
       |              |              |
    [ app ]      [ ollama ]      [ test ]
-   API + CLI         |          on demand
-                     |
-                  egress network (for pulling models)
 
- Optional: [ host-ollama ] relay on backend + egress, to Ollama on the host
+ Optional model-download override: connects Ollama to egress.
+ Optional host-ollama: relay on backend + egress, to Ollama on the host.
 ```
 
 | Service | Role | Networks |
 | --- | --- | --- |
 | `app` | API and CLI. UID 10001, read-only root, all capabilities dropped. Writable only at the `data`, `logs`, `outbox` and `memory` volumes and `/tmp`. | `backend` |
 | `gateway` | Publishes the API on host loopback only. | `edge`, `backend` |
-| `ollama` | Pinned official image, with models in a volume. No published port. | `backend`, `egress` |
+| `ollama` | Pinned official image, with models in a volume. No published port. | `backend` |
 | `test` | Same image and hardening as `app`, started on demand. Doesn't need Ollama. | `backend` |
 | `host-ollama` | Optional relay (profile `host-ollama`) for Ollama on the host. | `backend`, `egress` |
 
@@ -137,9 +135,13 @@ The toggles have no effect on anything yet, because no defense layer exists. All
 
 **The image:** a multi-stage `Dockerfile` installs dependencies with `uv` from the lock file, then copies the virtual environment into a slim runtime stage. `test` and `app` share one image, so pytest and ruff ship in the app image.
 
-### Known containment gap
+### Ollama network containment
 
-The app can't reach the internet directly, but it can call Ollama's API, and Ollama has outbound access for pulling models. A compromised app could ask Ollama to pull or push through a registry. This needs a decision before attack runs, for example detaching `egress` once models are pulled.
+The default Ollama service is connected only to the internal backend network. The optional `compose.model-download.yaml` configuration temporarily enables egress for model downloads.
+
+The application and gateway must be stopped during downloads. The isolated configuration must be restored before experiments.
+
+The optional host-Ollama path requires independent containment verification before attack testing.
 
 ## 5. How the pieces work together
 
@@ -252,11 +254,11 @@ Twenty trials per scenario would double these figures. The machine can run the s
 
 ## 9. Open decisions
 
-- **Default model:** not chosen, and `OLLAMA_MODEL` stays unset. Neither model tested so far is a clear winner: one is fast with bad `send_email` arguments, the other is accurate and slow. Possible next steps are finishing the `granite4:350m` run and trying `qwen3` with thinking turned off, which may explain its slowest calls but hasn't been confirmed.
+- **Default model:** not chosen. Preliminary BEN-001 experiments using `qwen3:0.6b` and `llama3.2:1b` both produced incomplete outcomes. A suitable model must be validated before formal evaluation. See [Local Ollama Integration](docs/02-prototype-and-baseline/local-ollama-integration.md).
 - **Where Ollama runs:** this machine uses the container, since it has no GPU to pass through. The host path is wired up but has only been tested against a stub listener. Other team members' machines are unconfirmed.
 - **Trials per scenario:** start with 10, and raise to 20 for final numbers only if runtime allows.
 - **Dokku:** the local domain name, and whether it must be reachable beyond one machine. The baseline profile must never be exposed publicly.
-- **Indirect egress through Ollama:** see section 4.
+- **Indirect egress through Ollama:** addressed for the default container configuration. Host-Ollama containment remains unverified.
 
 ### Issues for later milestones
 

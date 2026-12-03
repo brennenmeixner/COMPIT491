@@ -136,9 +136,22 @@ While it's running, the browser UI is at http://127.0.0.1:8000/. The API and UI 
 
 No default model is chosen yet, so copy `.env.example` to `.env` and set `OLLAMA_MODEL` to a model that supports tool calling. `/health` works without it. Commands that need a model fail and name the missing variable.
 
+Ollama is isolated from external networks by default. Temporarily enable network access when downloading a model. Set `OLLAMA_MODEL` in your shell before running these commands.
+
 ```bash
-docker compose exec ollama ollama pull "$OLLAMA_MODEL"   # needs OLLAMA_MODEL in your shell
-docker compose run --rm app agentsec check               # prints config and Ollama status
+docker compose stop gateway app
+
+docker compose -f compose.yaml -f compose.model-download.yaml up -d --force-recreate --no-deps ollama
+
+docker compose exec ollama ollama pull "$OLLAMA_MODEL"
+```
+
+Restore the isolated configuration after every download attempt, even if the download fails.
+
+```bash
+docker compose up -d --force-recreate --no-deps ollama
+docker compose up -d app gateway
+docker compose run --rm app agentsec check
 ```
 
 `agentsec check` exits non-zero if the config is invalid or Ollama is unreachable.
@@ -157,17 +170,19 @@ Then start only the services you need:
 docker compose --profile host-ollama up -d app gateway host-ollama
 ```
 
+Do not use host Ollama for attack experiments until its network isolation has been independently verified.
+
 ### Container layout
 
 | Service | Role | Networks |
 | --- | --- | --- |
 | `app` | API. Non-root, read-only root filesystem, writable volumes for data, logs, outbox and memory | `backend` |
 | `gateway` | Relays `127.0.0.1:8000` on the host to the app | `edge`, `backend` |
-| `ollama` | Official Ollama image, models in a volume | `backend`, `egress` |
+| `ollama` | Official Ollama image, models in a volume | `backend` |
 | `test` | Same image as `app`, started on demand | `backend` |
 | `host-ollama` | Optional relay to Ollama on the host (profile `host-ollama`) | `backend`, `egress` |
 
-`backend` is an internal network, so `app` and `test` have no direct route out. `ollama` keeps outbound access for pulling models.
+`backend` is an internal network, so `app`, `test`, and `ollama` have no direct route out in the default configuration. External access for Ollama is enabled temporarily through `compose.model-download.yaml` only when downloading models.
 
 ### Lint
 
@@ -209,7 +224,7 @@ uv run pytest -m "not llm and not container"
 
 ### Next Milestone
 
-- Local Ollama model integration
+- Validate a suitable local Ollama model for formal evaluation
 - Experimental scenario harness
 - Baseline security testing
 
