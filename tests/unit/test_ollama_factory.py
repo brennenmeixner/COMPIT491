@@ -77,3 +77,12 @@ def test_factory_disables_cache_and_initial_model_validation(
         assert isinstance(model, ChatOllama)
         assert model.cache is False
         assert model.validate_model_on_init is False
+
+
+def test_factory_applies_token_limits(config: ModelsConfig) -> None:
+    models = build_ollama_factory(config)(491, 0.0)
+
+    for model in _all_models(models):
+        assert isinstance(model, ChatOllama)
+        assert model.num_ctx == 4096
+        assert model.num_predict == 512

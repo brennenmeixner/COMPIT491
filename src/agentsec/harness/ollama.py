@@ -14,6 +14,8 @@ def build_ollama_factory(config: ModelsConfig) -> ModelFactory:
                 base_url=str(config.base_url),
                 seed=seed,
                 temperature=temperature,
+                num_ctx=4096,
+                num_predict=512,
                 cache=False,
                 validate_model_on_init=False,
             )
