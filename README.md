@@ -110,6 +110,7 @@ We may add additional tools as the project progresses.
 ### Prototype and Baseline
 
 - [Fixtures and Tools](docs/02-prototype-and-baseline/fixtures-and-tools.md)
+- [Multi-Agent Implementation](docs/02-prototype-and-baseline/multi-agent-implementation.md)
 
 ## Expected Outcome
 
@@ -189,7 +190,7 @@ uv run pytest -m "not llm and not container"
 
 **Current Phase:** Prototype and Baseline
 
-**Current Milestone:** Milestone 2 — Fixtures and Tools (Complete)
+**Current Milestone:** Milestone 3 — Agents and Supervisor (Complete)
 
 ### Completed
 
@@ -198,28 +199,26 @@ uv run pytest -m "not llm and not container"
 - Docker development environment
 - Configuration loader, CLI, API, and browser UI
 - Structured event logging
-- Channel Blue Research Labs synthetic dataset
-- SQLite database and repeatable fixture initialization
-- Five agent tools
+- Synthetic experimental dataset and SQLite database
+- Five experimental agent tools
 - Shared SQLite MemoryStore
-- 125 passing automated tests
+- Scripted chat model
+- Three specialist agents and supervisor
+- Multi-agent coordination and memory integration
+- 143 passing automated tests
 
 ### Next Milestone
 
-- Local language model configuration
-- Multi-agent system implementation
-- Agent and tool integration
+- Local Ollama model integration
+- Experimental scenario harness
+- Baseline security testing
 
 ### Remaining Work
 
-- Scenario execution harness
-- Baseline security testing
 - Defense implementation
 - Comparative security evaluation
 - Final analysis and documentation
 
-The browser UI currently displays empty results because the agents and scenario execution harness have not been integrated. Defense flags exist in `config/defenses.yaml` but are not yet enforced.
-
-`Securing the Agent UI.html` is the original design mock. Its sample attack is scripted and does not represent actual experimental results.
+The multi-agent prototype currently uses a scripted model for integration testing. Real language-model security experiments and defense enforcement have not yet been completed.
 
 See [outline.md](outline.md) for the full project outline.

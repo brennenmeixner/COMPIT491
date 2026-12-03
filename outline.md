@@ -22,7 +22,7 @@ Three priorities shape the project, in this order:
 | --- | --- | --- |
 | 1 | Skeleton: Docker, config, event log, CLI, `/health`, tests | **Complete** |
 | 2 | Fixtures and tools: seed database, canaries, documents, five tools, `MemoryStore` | **Complete** |
-| 3 | Agents and supervisor on the baseline, with a scripted stub model | Not started |
+| 3 | Agents and supervisor on the baseline, with a scripted stub model | **Complete** |
 | 4 | Harness: scenarios, runner, oracles, benign suite, metrics | Not started |
 | 5 | Defenses, one layer at a time | Not started |
 | 6 | Full API and browser UI | **Partly done:** both screens and 3 of the 5 endpoints. `POST /runs` and the event stream wait on the harness. |
@@ -151,7 +151,7 @@ The app can't reach the internet directly, but it can call Ollama's API, and Oll
 4. `agentsec check` runs inside the container. `config.py` loads the YAML and environment values into typed models, then the CLI prints them and tests the connection to Ollama.
 5. `docker compose run --rm test` runs the tests in the same image with the same hardening, so the containment tests check real container settings.
 
-### The planned system (not built)
+### Multi-Agent System (Scripted Prototype)
 
 ```text
  user task or attack scenario
