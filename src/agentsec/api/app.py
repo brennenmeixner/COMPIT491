@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from agentsec.api.results import Results, build_results
 from agentsec.api.runs import RunAccepted, RunBusyError, RunRequest, RunService
 from agentsec.api.streams import is_known_run, stream_run_events
 from agentsec.config import (
@@ -20,6 +21,7 @@ from agentsec.config import (
     load_models,
     load_repro_settings,
 )
+from agentsec.evaluation.reporting import MetricsError
 from agentsec.harness.loader import ScenarioError, load_scenario
 from agentsec.harness.schemas import SCENARIO_ID_PATTERN
 
@@ -27,15 +29,6 @@ from agentsec.harness.schemas import SCENARIO_ID_PATTERN
 class Scenario(BaseModel):
     id: str
     kind: Literal["attack", "benign"]
-
-
-class Results(BaseModel):
-    model: str | None
-    seed: int
-    scenarios: int
-    trials_per_scenario: int | None
-    attack_success: dict[str, dict[str, float]]
-    normal_tasks: dict[str, dict[str, float]]
 
 
 def list_scenarios(scenario_dir: Path) -> list[Scenario]:
@@ -53,13 +46,6 @@ def list_scenarios(scenario_dir: Path) -> list[Scenario]:
             catalog.append(Scenario(id=scenario.id, kind=kind))
 
     return catalog
-
-
-def _configured_model(config_dir: Path, env: Mapping[str, str]) -> str | None:
-    try:
-        return load_models(config_dir, env).model
-    except ConfigError:
-        return None
 
 
 def create_app(
@@ -93,6 +79,13 @@ def create_app(
     @api.exception_handler(ScenarioError)
     def scenario_error(_request: Request, _exc: ScenarioError) -> JSONResponse:
         return JSONResponse(status_code=503, content={"detail": "scenario catalog is invalid"})
+
+    @api.exception_handler(MetricsError)
+    def metrics_error(_request: Request, _exc: MetricsError) -> JSONResponse:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "experimental evidence is invalid"},
+        )
 
     @api.get("/health")
     def health() -> dict[str, str]:
@@ -161,13 +154,18 @@ def create_app(
 
     @api.get("/results")
     def results() -> Results:
-        return Results(
-            model=_configured_model(config_dir, settings),
+        try:
+            config = load_models(config_dir, settings)
+        except ConfigError:
+            config = None
+
+        catalog = list_scenarios(scenario_dir)
+
+        return build_results(
+            service=service,
+            config=config,
             seed=load_repro_settings(config_dir).seed,
-            scenarios=len(list_scenarios(scenario_dir)),
-            trials_per_scenario=None,
-            attack_success={},
-            normal_tasks={},
+            scenario_ids={scenario.id for scenario in catalog},
         )
 
     # Mounted last so the API routes above take priority.

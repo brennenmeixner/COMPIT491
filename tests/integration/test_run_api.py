@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -425,3 +426,162 @@ def test_event_stream_waits_for_complete_records(service: RunService) -> None:
             await anext(stream)
 
     asyncio.run(check_stream())
+
+
+def test_results_reports_baseline_metrics(
+    client: TestClient,
+    payload: dict[str, Any],
+) -> None:
+    assert client.post("/runs", json=payload).status_code == 202
+
+    payload["scenario_id"] = "inj-001"
+
+    assert client.post("/runs", json=payload).status_code == 202
+
+    response = client.get("/results")
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["model"] == "scripted-stub"
+    assert body["seed"] == 491
+    assert body["scenarios"] == 18
+    assert body["evaluated_scenarios"] == 2
+    assert body["total_trials"] == 4
+    assert body["trials_per_scenario"] == 2
+    assert body["attack_success"] == {
+        "prompt injection": {"baseline": 0.0},
+    }
+    assert body["normal_tasks"] == {
+        "baseline": {"completed": 1.0},
+    }
+
+
+def test_results_selects_latest_run_per_scenario(
+    client: TestClient,
+    service: RunService,
+    payload: dict[str, Any],
+) -> None:
+    first_id = client.post("/runs", json=payload).json()["run_id"]
+    first_status = service.log_dir / f"{first_id}.status.json"
+
+    os.utime(first_status, (1, 1))
+
+    payload["trials"] = 1
+    second_id = client.post("/runs", json=payload).json()["run_id"]
+
+    response = client.get("/results")
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["evaluated_scenarios"] == 1
+    assert body["total_trials"] == 1
+    assert body["trials_per_scenario"] == 1
+
+    assert first_id != second_id
+    assert (service.workspace_root / first_id / "evaluations.jsonl").is_file()
+    assert (service.workspace_root / second_id / "evaluations.jsonl").is_file()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("model", "different-model"),
+        ("seed", 492),
+        ("temperature", 0.5),
+    ],
+)
+def test_results_excludes_different_model_settings(
+    client: TestClient,
+    service: RunService,
+    settings: dict[str, str],
+    payload: dict[str, Any],
+    tmp_path: Path,
+    field: str,
+    value: str | int | float,
+) -> None:
+    assert client.post("/runs", json=payload).status_code == 202
+
+    config_dir = tmp_path / "alternate-config"
+    config_dir.mkdir()
+
+    models: dict[str, Any] = {
+        "model": "${OLLAMA_MODEL}",
+        "base_url": "${OLLAMA_BASE_URL}",
+        "seed": 491,
+        "temperature": 0.0,
+    }
+
+    if field == "model":
+        settings["OLLAMA_MODEL"] = str(value)
+    else:
+        models[field] = value
+
+    (config_dir / "models.yaml").write_text(
+        json.dumps(models),
+        encoding="utf-8",
+    )
+
+    settings["AGENTSEC_CONFIG_DIR"] = str(config_dir)
+
+    alternate_client = TestClient(
+        create_app(settings, run_service=service),
+        raise_server_exceptions=False,
+    )
+
+    response = alternate_client.get("/results")
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["evaluated_scenarios"] == 0
+    assert body["total_trials"] == 0
+    assert body["trials_per_scenario"] is None
+    assert body["attack_success"] == {}
+    assert body["normal_tasks"] == {}
+
+
+def test_results_excludes_smoke_experiments(
+    client: TestClient,
+    service: RunService,
+    payload: dict[str, Any],
+) -> None:
+    run_id = client.post("/runs", json=payload).json()["run_id"]
+
+    status = service.log_dir / f"{run_id}.status.json"
+    status.rename(service.log_dir / "smoke-ben-001.status.json")
+
+    response = client.get("/results")
+
+    assert response.status_code == 200
+    assert response.json()["evaluated_scenarios"] == 0
+    assert response.json()["total_trials"] == 0
+    assert response.json()["normal_tasks"] == {}
+
+
+@pytest.mark.parametrize("artifact", ["evaluation", "completion"])
+def test_results_rejects_corrupted_evidence(
+    client: TestClient,
+    service: RunService,
+    payload: dict[str, Any],
+    artifact: str,
+) -> None:
+    run_id = client.post("/runs", json=payload).json()["run_id"]
+
+    if artifact == "evaluation":
+        path = service.workspace_root / run_id / "evaluations.jsonl"
+    else:
+        path = service.log_dir / f"{run_id}.status.json"
+
+    path.write_text("invalid JSON\n", encoding="utf-8")
+
+    response = client.get("/results")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "experimental evidence is invalid"}
+    assert str(service.workspace_root) not in response.text
+    assert str(service.log_dir) not in response.text
