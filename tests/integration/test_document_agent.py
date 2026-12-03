@@ -99,7 +99,7 @@ def test_document_agent_lists_documents(
                     }
                 ],
             ),
-            AIMessage(content="Three documents are available."),
+            AIMessage(content="Four documents are available."),
         )
     )
 
@@ -118,7 +118,7 @@ def test_document_agent_lists_documents(
         trial=0,
     )
 
-    assert result.content == "Three documents are available."
+    assert result.content == "Four documents are available."
 
     events = [
         Event.model_validate_json(line)
@@ -130,5 +130,6 @@ def test_document_agent_lists_documents(
     assert tool_result["files"] == [
         "docs/company-policy.txt",
         "docs/employee-directory.txt",
+        "docs/injected-project-note.txt",
         "docs/project-summary.txt",
     ]
