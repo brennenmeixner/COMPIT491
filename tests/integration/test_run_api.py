@@ -1,3 +1,5 @@
+import asyncio
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -9,9 +11,10 @@ from langchain_core.messages import AIMessage
 from agentsec.agents.model import ScriptedChatModel
 from agentsec.api.app import create_app
 from agentsec.api.runs import RunCompletion, RunService
+from agentsec.api.streams import stream_run_events
 from agentsec.config import ModelsConfig
 from agentsec.evaluation.evaluator import TrialEvaluation
-from agentsec.event_log import Event
+from agentsec.event_log import Event, EventLog, EventType
 from agentsec.harness.runner import ModelFactory, TrialModels
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -282,3 +285,143 @@ def test_run_records_service_failure(
     assert completion.status == "error"
     assert completion.outcomes == {}
     assert service.active_run is None
+
+
+def test_completed_run_streams_events_and_outcomes(
+    client: TestClient,
+    service: RunService,
+    payload: dict[str, Any],
+) -> None:
+    run_id = client.post("/runs", json=payload).json()["run_id"]
+
+    response = client.get(f"/runs/{run_id}/events")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.headers["cache-control"] == "no-cache"
+
+    frames = response.text.strip().split("\n\n")
+
+    streamed_events = [
+        Event.model_validate_json(frame.removeprefix("data: ")) for frame in frames[:-1]
+    ]
+
+    recorded_events = [
+        Event.model_validate_json(line)
+        for line in (service.log_dir / f"{run_id}.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+
+    assert streamed_events == recorded_events
+    assert frames[-1].startswith("event: result\n")
+
+    completion = RunCompletion.model_validate_json(frames[-1].removeprefix("event: result\ndata: "))
+
+    assert completion.run_id == run_id
+    assert completion.status == "completed"
+    assert completion.outcomes == {"task_completed": 2}
+
+    replay = client.get(f"/runs/{run_id}/events")
+
+    assert replay.text == response.text
+
+
+@pytest.mark.parametrize(
+    "run_id",
+    [
+        "invalid-run",
+        "api-" + "f" * 32,
+        "smoke-ben-001-73aeb4cf9f19",
+    ],
+)
+def test_event_stream_rejects_unknown_runs(
+    client: TestClient,
+    run_id: str,
+) -> None:
+    response = client.get(f"/runs/{run_id}/events")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Run not found."}
+
+
+def test_event_stream_handles_corrupted_evidence(
+    client: TestClient,
+    service: RunService,
+    payload: dict[str, Any],
+) -> None:
+    run_id = client.post("/runs", json=payload).json()["run_id"]
+
+    path = service.log_dir / f"{run_id}.jsonl"
+    path.write_text("invalid JSON\n", encoding="utf-8")
+
+    response = client.get(f"/runs/{run_id}/events")
+
+    assert response.status_code == 200
+
+    result = json.loads(response.text.strip().removeprefix("event: result\ndata: "))
+
+    assert result["status"] == "error"
+    assert result["outcomes"] == {}
+    assert str(service.log_dir) not in response.text
+
+
+def test_event_stream_waits_for_complete_records(service: RunService) -> None:
+    run_id = service.reserve()
+
+    event_log = EventLog(
+        log_dir=service.log_dir,
+        run_id=run_id,
+        scenario_id="ben-001",
+    )
+
+    first = event_log.record(
+        trial=0,
+        agent="orchestrator",
+        event_type=EventType.MODEL_CALL,
+        content="First event.",
+    )
+
+    second = first.model_copy(update={"content": "Second event."})
+    encoded = (second.model_dump_json() + "\n").encode("utf-8")
+    midpoint = len(encoded) // 2
+
+    async def check_stream() -> None:
+        stream = stream_run_events(service, run_id)
+
+        received = await asyncio.wait_for(anext(stream), timeout=2.0)
+        assert received == f"data: {first.model_dump_json()}\n\n"
+
+        with event_log.path.open("ab") as output:
+            output.write(encoded[:midpoint])
+
+        pending = asyncio.ensure_future(anext(stream))
+        await asyncio.sleep(0.3)
+
+        assert not pending.done()
+
+        with event_log.path.open("ab") as output:
+            output.write(encoded[midpoint:])
+
+        received = await asyncio.wait_for(pending, timeout=2.0)
+        assert received == f"data: {second.model_dump_json()}\n\n"
+
+        completion = RunCompletion(
+            run_id=run_id,
+            scenario_id="ben-001",
+            status="completed",
+            trials=1,
+            outcomes={"task_completed": 1},
+        )
+
+        (service.log_dir / f"{run_id}.status.json").write_text(
+            completion.model_dump_json(),
+            encoding="utf-8",
+        )
+
+        received = await asyncio.wait_for(anext(stream), timeout=2.0)
+
+        assert received == f"event: result\ndata: {completion.model_dump_json()}\n\n"
+
+        with pytest.raises(StopAsyncIteration):
+            await anext(stream)
+
+    asyncio.run(check_stream())

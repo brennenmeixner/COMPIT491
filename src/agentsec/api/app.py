@@ -7,11 +7,12 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from agentsec.api.runs import RunAccepted, RunBusyError, RunRequest, RunService
+from agentsec.api.streams import is_known_run, stream_run_events
 from agentsec.config import (
     ConfigError,
     DefensesConfig,
@@ -143,6 +144,20 @@ def create_app(
         )
 
         return RunAccepted(run_id=run_id)
+
+    @api.get("/runs/{run_id}/events")
+    def events(run_id: str) -> StreamingResponse:
+        if not is_known_run(service, run_id):
+            raise HTTPException(
+                status_code=404,
+                detail="Run not found.",
+            )
+
+        return StreamingResponse(
+            stream_run_events(service, run_id),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
 
     @api.get("/results")
     def results() -> Results:
