@@ -86,3 +86,13 @@ def test_factory_applies_token_limits(config: ModelsConfig) -> None:
         assert isinstance(model, ChatOllama)
         assert model.num_ctx == 4096
         assert model.num_predict == 512
+
+
+@pytest.mark.parametrize("threads", [None, 6])
+def test_factory_applies_optional_cpu_threads(config: ModelsConfig, threads: int | None) -> None:
+    configured = config.model_copy(update={"num_threads": threads})
+    models = build_ollama_factory(configured)(491, 0.0)
+
+    for model in _all_models(models):
+        assert isinstance(model, ChatOllama)
+        assert model.num_thread == threads

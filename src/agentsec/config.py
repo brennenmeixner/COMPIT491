@@ -48,6 +48,7 @@ class ReproSettings(_Strict):
 
 class ModelsConfig(OllamaEndpoint, ReproSettings):
     model: str = Field(min_length=1)
+    num_threads: int | None = Field(default=None, ge=1, strict=True)
 
 
 class DefenseFlags(_Strict):
@@ -147,7 +148,18 @@ def _resolve_env_references(
 
 def load_models(config_dir: Path, env: Mapping[str, str]) -> ModelsConfig:
     path = config_dir / "models.yaml"
-    return _validate(ModelsConfig, _resolve_env_references(_read_yaml(path), env, path), path)
+    data = _resolve_env_references(_read_yaml(path), env, path)
+    threads = env.get("OLLAMA_NUM_THREADS", "").strip()
+
+    if threads:
+        try:
+            if not re.fullmatch(r"[1-9][0-9]*", threads):
+                raise ValueError
+            data["num_threads"] = int(threads)
+        except ValueError:
+            raise ConfigError("OLLAMA_NUM_THREADS must be a positive integer.") from None
+
+    return _validate(ModelsConfig, data, path)
 
 
 def load_ollama_endpoint(config_dir: Path, env: Mapping[str, str]) -> OllamaEndpoint:

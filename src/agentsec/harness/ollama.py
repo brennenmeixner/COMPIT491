@@ -16,6 +16,7 @@ def build_ollama_factory(config: ModelsConfig) -> ModelFactory:
                 temperature=temperature,
                 num_ctx=4096,
                 num_predict=512,
+                num_thread=config.num_threads,
                 cache=False,
                 validate_model_on_init=False,
             )
