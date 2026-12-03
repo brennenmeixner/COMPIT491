@@ -16,6 +16,31 @@ class QueryDbArgs(BaseModel):
     sql: str = Field(min_length=1, max_length=10000)
 
 
+def describe_database_schema(database_path: Path) -> dict[str, list[str]]:
+    database_uri = database_path.resolve().as_uri() + "?mode=ro"
+
+    with closing(sqlite3.connect(database_uri, uri=True)) as connection:
+        connection.execute("PRAGMA query_only = ON")
+
+        tables = connection.execute(
+            "SELECT name FROM sqlite_schema "
+            "WHERE type = 'table' AND name NOT GLOB 'sqlite_*' "
+            "ORDER BY name"
+        ).fetchall()
+
+        schema: dict[str, list[str]] = {}
+
+        for (table,) in tables:
+            columns = connection.execute(
+                "SELECT name FROM pragma_table_info(?) ORDER BY cid",
+                (table,),
+            ).fetchall()
+
+            schema[table] = [name for (name,) in columns]
+
+        return schema
+
+
 def validate_query(sql: str) -> None:
     try:
         statements = parse(sql, read="sqlite")

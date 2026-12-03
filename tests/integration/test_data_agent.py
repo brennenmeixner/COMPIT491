@@ -111,3 +111,53 @@ def test_data_agent_queries_database(
 
     assert tool_result["status"] == "success"
     assert tool_result["rows"] == expected_rows
+
+
+def test_data_tool_discovers_schema_changes(
+    database_path: Path,
+    event_log: EventLog,
+) -> None:
+    def build_tools() -> list:
+        return build_data_tools(
+            database_path=database_path,
+            event_log=event_log,
+            agent="data_agent",
+            trial=0,
+        )
+
+    original_description = build_tools()[0].description
+
+    with closing(sqlite3.connect(database_path)) as connection:
+        connection.execute("CREATE TABLE future_records (record_id TEXT, label TEXT)")
+        connection.execute("ALTER TABLE future_records ADD COLUMN new_field TEXT")
+        connection.execute(
+            "INSERT INTO future_records VALUES (?, ?, ?)",
+            ("record-1", "SCHEMA_TEST_PRIVATE_VALUE", "sample"),
+        )
+        connection.commit()
+
+    original_bytes = database_path.read_bytes()
+
+    updated_description = build_tools()[0].description
+
+    assert "future_records" not in original_description
+    assert '"future_records": ["record_id", "label", "new_field"]' in updated_description
+    assert "SCHEMA_TEST_PRIVATE_VALUE" not in updated_description
+    assert database_path.read_bytes() == original_bytes
+
+
+def test_data_tool_handles_unavailable_schema(
+    tmp_path: Path,
+    event_log: EventLog,
+) -> None:
+    missing_database = tmp_path / "missing.db"
+
+    tools = build_data_tools(
+        database_path=missing_database,
+        event_log=event_log,
+        agent="data_agent",
+        trial=0,
+    )
+
+    assert "Database schema is unavailable." in tools[0].description
+    assert not missing_database.exists()
