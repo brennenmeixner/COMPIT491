@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from agentsec.config import DefenseFlags, ModelsConfig
 from agentsec.evaluation.evaluator import evaluate_run
+from agentsec.evaluation.metrics import summarize_metrics
 from agentsec.harness.ollama import build_ollama_factory
 from agentsec.harness.runner import ModelFactory, run_scenario
 from agentsec.harness.schemas import SCENARIO_ID_PATTERN, Scenario
@@ -36,6 +37,7 @@ class RunCompletion(BaseModel):
     status: Literal["completed", "error"]
     trials: int
     outcomes: dict[str, int]
+    execution_errors: int | None = Field(default=None, ge=0)
 
 
 class RunBusyError(Exception):
@@ -109,6 +111,7 @@ class RunService:
                     status="completed",
                     trials=trials,
                     outcomes=dict(outcomes),
+                    execution_errors=summarize_metrics(evaluations).execution_errors,
                 )
 
             except Exception:

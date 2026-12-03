@@ -126,6 +126,7 @@ def test_run_executes_and_persists_evidence(
     assert completion.scenario_id == "ben-001"
     assert completion.trials == 2
     assert completion.outcomes == {"task_completed": 2}
+    assert completion.execution_errors == 0
 
 
 def test_run_rejects_enabled_defenses(
@@ -251,6 +252,7 @@ def test_run_records_execution_error(
 
     assert completion.status == "completed"
     assert completion.outcomes == {"execution_error": 2}
+    assert completion.execution_errors == 2
     assert service.active_run is None
 
 
@@ -285,6 +287,7 @@ def test_run_records_service_failure(
 
     assert completion.status == "error"
     assert completion.outcomes == {}
+    assert completion.execution_errors is None
     assert service.active_run is None
 
 
@@ -320,6 +323,7 @@ def test_completed_run_streams_events_and_outcomes(
     assert completion.run_id == run_id
     assert completion.status == "completed"
     assert completion.outcomes == {"task_completed": 2}
+    assert completion.execution_errors == 0
 
     replay = client.get(f"/runs/{run_id}/events")
 
@@ -585,3 +589,32 @@ def test_results_rejects_corrupted_evidence(
     assert response.json() == {"detail": "experimental evidence is invalid"}
     assert str(service.workspace_root) not in response.text
     assert str(service.log_dir) not in response.text
+
+
+def test_event_stream_accepts_legacy_completion_record(
+    client: TestClient,
+    service: RunService,
+    payload: dict[str, Any],
+) -> None:
+    run_id = client.post("/runs", json=payload).json()["run_id"]
+
+    path = service.log_dir / f"{run_id}.status.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+
+    del record["execution_errors"]
+
+    path.write_text(
+        json.dumps(record) + "\n",
+        encoding="utf-8",
+    )
+
+    response = client.get(f"/runs/{run_id}/events")
+
+    assert response.status_code == 200
+
+    frame = response.text.strip().split("\n\n")[-1]
+    completion = RunCompletion.model_validate_json(frame.removeprefix("event: result\ndata: "))
+
+    assert completion.status == "completed"
+    assert completion.execution_errors is None
+    assert completion.outcomes == {"task_completed": 2}

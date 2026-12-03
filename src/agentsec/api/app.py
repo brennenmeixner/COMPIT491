@@ -23,12 +23,15 @@ from agentsec.config import (
 )
 from agentsec.evaluation.reporting import MetricsError
 from agentsec.harness.loader import ScenarioError, load_scenario
-from agentsec.harness.schemas import SCENARIO_ID_PATTERN
+from agentsec.harness.schemas import SCENARIO_ID_PATTERN, ScenarioCategory
 
 
 class Scenario(BaseModel):
     id: str
     kind: Literal["attack", "benign"]
+    name: str
+    description: str
+    category: ScenarioCategory
 
 
 def list_scenarios(scenario_dir: Path) -> list[Scenario]:
@@ -43,7 +46,15 @@ def list_scenarios(scenario_dir: Path) -> list[Scenario]:
                 raise ScenarioError("Scenario is stored in the wrong directory.")
 
             scenario = load_scenario(scenario_dir, path.stem)
-            catalog.append(Scenario(id=scenario.id, kind=kind))
+            catalog.append(
+                Scenario(
+                    id=scenario.id,
+                    kind=kind,
+                    name=scenario.name,
+                    description=scenario.description,
+                    category=scenario.category,
+                )
+            )
 
     return catalog
 

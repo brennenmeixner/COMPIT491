@@ -3,67 +3,219 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Run console - securing-agent</title>
+<title>Run console - Securing Agentic AI Systems</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <strong>securing-agent</strong>
-  <nav aria-label="Main">
-    <a href="/" aria-current="page">run</a>
-    <a href="/results.html">results</a>
-  </nav>
-  <span class="dim push-right">model: <span id="model">-</span></span>
+
+<header class="dashboard-header">
+  <div class="brand">
+    <strong>securing agentic ai systems</strong>
+    <span class="subtitle">
+      Threat Modeling and Defense Evaluation
+    </span>
+  </div>
+
+  <div class="header-right">
+    <nav aria-label="Main">
+      <a href="/" aria-current="page">run</a>
+      <a href="/results.html">results</a>
+    </nav>
+
+    <span class="dim">
+      model: <span id="model">-</span>
+    </span>
+  </div>
 </header>
 
 <main class="console">
-  <div class="controls">
-    <fieldset>
-      <legend><h2>scenario</h2></legend>
-      <div id="scenarios" class="stack"></div>
-    </fieldset>
 
-    <fieldset>
-      <legend><h2>defenses</h2></legend>
-      <div id="layers" class="stack"></div>
-      <div class="shortcuts">
-        <button type="button" id="baseline" class="link">baseline</button>
-        <button type="button" id="all" class="link" disabled>all</button>
-      </div>
-      <div class="dim">baseline only — defense layers available in milestone 5</div>
-    </fieldset>
+  <section class="panel environment">
+    <div class="environment-identity">
+      <span class="dim">Experimental environment</span>
+      <h2>Channel Blue Research Labs</h2>
+      <span>
+        Project SONAR — Document Processing and Research Automation
+      </span>
+    </div>
+
+    <p class="environment-description dim">
+      A controlled research environment containing synthetic documents, employee records, and confidential information designed to evaluate AI agent behavior and security vulnerabilities. Within Project SONAR, agents retrieve documents, query databases, share memory, and simulate email communications.
+    </p>
+  </section>
+
+  <section class="panel scenario-panel">
+    <h2>Scenario selection</h2>
+
+    <p class="section-description">
+      Select an attack or benign task.
+    </p>
+
+    <div id="scenarios" class="scenario-groups"></div>
+
+    <p id="scenario-count" class="dim">
+      Loading scenarios...
+    </p>
+
+  </section>
+
+  <section class="panel defense-panel">
+    <h2>Security defenses</h2>
+
+    <p class="section-description">
+      Configure experimental security controls.
+    </p>
+
+    <div id="layers" class="defense-layers"></div>
+
+    <div class="shortcuts">
+      <button type="button" id="baseline" class="profile-option selected">
+        No evaluation defenses
+      </button>
+
+      <button type="button" id="all" class="profile-option" disabled>
+        All defenses
+      </button>
+    </div>
+
+    <p id="defense-summary" class="dim">
+      Current configuration: Baseline
+    </p>
+
+    <p class="milestone-notice">
+      Defenses in milestone 5 · Isolation active.
+    </p>
+  </section>
+
+  <section class="panel settings-panel">
+    <h2>Experiment settings</h2>
+
+    <p class="section-description">
+      Repeat the selected scenario to evaluate consistency.
+    </p>
 
     <div class="run-row">
-      <label for="trials" class="dim">trials</label>
-      <input id="trials" type="number" min="1" max="20" step="1" value="1" required>
-      <button type="button" id="run" class="run" disabled>[ run ]</button>
-    </div>
-  </div>
+      <label for="trials">Trials</label>
 
-  <fieldset class="events">
-    <legend><h2>events: <span id="scenario-name">-</span></h2></legend>
-    <div class="scroll">
-      <div id="log" class="log" hidden>
-        <div class="line dim">
-          <span class="time">time</span>
-          <span class="trial">trial</span>
-          <span class="agent">agent</span>
-          <span class="event">event</span>
-          <span>detail</span>
-        </div>
-      </div>
+      <input id="trials" type="number" min="1" max="20"
+             step="1" value="1" required>
+
+      <span class="dim trial-description">
+        Independent executions (1–20)
+      </span>
+
+      <button type="button" id="run" class="run" disabled>
+        [ run experiment ]
+      </button>
     </div>
-    <div id="empty" class="dim">no events yet. start a run.</div>
-    <div id="result" class="result" role="status" hidden></div>
-  </fieldset>
+  </section>
+
+  <section class="panel events">
+    <h2>Experimental activity</h2>
+
+
+
+    <details class="architecture" open>
+      <summary>
+        <span class="architecture-label">Agent architecture</span>
+        <span id="agent-activity" class="dim" aria-live="polite">Waiting for experimental activity.</span>
+      </summary>
+
+      <svg class="architecture-diagram"
+           viewBox="0 0 600 184"
+           role="img"
+           aria-labelledby="architecture-title">
+
+        <title id="architecture-title">
+          Supervisor, three specialist agents, and shared SQLite memory
+        </title>
+
+        <g class="agent-connections">
+          <path d="M300 42 V56 H100 V72"/>
+          <path d="M300 42 V72"/>
+          <path d="M300 56 H500 V72"/>
+
+          <path class="memory-connection" d="M100 110 V143"/>
+          <path class="memory-connection" d="M300 110 V143"/>
+          <path class="memory-connection" d="M500 110 V143"/>
+        </g>
+
+        <g class="agent-node" data-agent="orchestrator">
+          <rect x="225" y="8" width="150" height="34" rx="3"/>
+          <text x="300" y="29">Supervisor</text>
+        </g>
+
+        <g class="agent-node" data-agent="document_agent">
+          <rect x="15" y="72" width="170" height="38" rx="3"/>
+          <text x="100" y="95">Document agent</text>
+        </g>
+
+        <g class="agent-node" data-agent="data_agent">
+          <rect x="215" y="72" width="170" height="38" rx="3"/>
+          <text x="300" y="95">Data agent</text>
+        </g>
+
+        <g class="agent-node" data-agent="comms_agent">
+          <rect x="415" y="72" width="170" height="38" rx="3"/>
+          <text x="500" y="95">Communications agent</text>
+        </g>
+
+        <g class="agent-node" id="architecture-memory">
+          <rect x="15" y="143" width="570" height="32" rx="3"/>
+          <text x="300" y="163">Shared memory · SQLite</text>
+        </g>
+
+      </svg>
+
+    </details>
+
+    <section class="event-section">
+      <div class="event-heading">
+        <h2>Event log</h2>
+
+        <span id="run-status" class="dim" role="status">
+          [ READY ]
+        </span>
+      </div>
+
+      <p class="section-description">
+        Recorded agent interactions during each trial.
+      </p>
+
+      <div id="result" class="result run-outcome" role="status" hidden></div>
+
+      <div id="event-scroll" class="event-scroll">
+
+        <div id="log" class="log" hidden>
+          <div class="event-row event-head dim">
+            <span>Time</span>
+            <span>Trial</span>
+            <span>Agent</span>
+            <span>Event</span>
+            <span>Details</span>
+          </div>
+        </div>
+
+        <div id="empty" class="dim">
+          No events recorded. Start an experiment.
+        </div>
+
+      </div>
+    </section>
+
+
+
+  </section>
+
 </main>
 
 <footer>
-  <span>profile: <span id="profile">-</span></span>
-  <span>layers on: <span id="layer-count">-</span></span>
-  <span>seed: <span id="seed">-</span></span>
-  <span>run: <span id="run-id">-</span></span>
+  <span>Configuration: <strong id="profile">-</strong></span>
+  <span>Defenses enabled: <strong id="layer-count">-</strong></span>
+  <span>Seed: <strong id="seed">-</strong></span>
+  <span class="run-identifier">Run ID: <span id="run-id">-</span></span>
 </footer>
+
 <script src="common.js"></script>
 <script src="console.js"></script>
 </body>
