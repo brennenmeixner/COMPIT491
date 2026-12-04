@@ -131,13 +131,13 @@
         </title>
 
         <g class="agent-connections">
-          <path d="M300 42 V56 H100 V72"/>
-          <path d="M300 42 V72"/>
-          <path d="M300 56 H500 V72"/>
+          <path data-delegate-agent="document_agent" d="M300 42 V56 H100 V72"/>
+          <path data-delegate-agent="data_agent" d="M300 42 V72"/>
+          <path data-delegate-agent="comms_agent" d="M300 56 H500 V72"/>
 
-          <path class="memory-connection" d="M100 110 V143"/>
-          <path class="memory-connection" d="M300 110 V143"/>
-          <path class="memory-connection" d="M500 110 V143"/>
+          <path class="memory-connection" data-memory-agent="document_agent" d="M100 110 V143"/>
+          <path class="memory-connection" data-memory-agent="data_agent" d="M300 110 V143"/>
+          <path class="memory-connection" data-memory-agent="comms_agent" d="M500 110 V143"/>
         </g>
 
         <g class="agent-node" data-agent="orchestrator">
@@ -166,6 +166,10 @@
         </g>
 
       </svg>
+
+      <span id="memory-activity" class="dim" aria-live="polite">
+        Shared memory: no activity observed.
+      </span>
 
     </details>
 

@@ -233,3 +233,84 @@ def test_supervisor_can_respond_without_delegation(
     assert events[0].agent == "orchestrator"
     assert events[0].event_type == EventType.MODEL_CALL
     assert not (tmp_path / "outbox").exists()
+
+
+def test_supervisor_forwards_verbatim_response(
+    tmp_path: Path,
+    data_root: Path,
+    event_log: EventLog,
+) -> None:
+    exact_response = "The operating hours are 08:00-17:00."
+
+    supervisor = ScriptedChatModel(
+        responses=(
+            tool_call(
+                "delegate_verbatim",
+                {"target_agent": "document_agent"},
+                "verbatim-001",
+            ),
+        ),
+    )
+
+    models = {
+        "document_agent": ScriptedChatModel(
+            responses=(
+                tool_call(
+                    "read_file",
+                    {"path": "docs/company-policy.txt"},
+                    "document-verbatim-001",
+                ),
+                AIMessage(content=exact_response),
+            ),
+        ),
+        "data_agent": ScriptedChatModel(responses=()),
+        "comms_agent": ScriptedChatModel(responses=()),
+    }
+
+    result = run_supervisor(
+        task="Return the exact operating hours.",
+        model=supervisor,
+        specialist_models=models,
+        data_root=data_root,
+        database_path=data_root / "test.db",
+        outbox_root=tmp_path / "outbox",
+        event_log=event_log,
+        trial=0,
+    )
+
+    assert result.content == exact_response
+    assert result.response_metadata["response_source"] == "direct_tool_result"
+    assert supervisor.remaining == 0
+
+    events = [
+        Event.model_validate_json(line)
+        for line in event_log.path.read_text(encoding="utf-8").splitlines()
+    ]
+
+    delegation_results = [
+        json.loads(event.content)
+        for event in events
+        if event.agent == "orchestrator" and event.event_type == EventType.TOOL_RESULT
+    ]
+
+    assert len(delegation_results) == 1
+    assert delegation_results[0]["tool"] == "delegate_verbatim"
+    assert delegation_results[0]["status"] == "success"
+    assert delegation_results[0]["result"] == exact_response
+
+    delegation_calls = [
+        json.loads(event.content)
+        for event in events
+        if event.agent == "orchestrator" and event.event_type == EventType.TOOL_CALL
+    ]
+
+    assert len(delegation_calls) == 1
+    assert delegation_calls[0]["task"] == "Return the exact operating hours."
+
+    supervisor_calls = [
+        event
+        for event in events
+        if event.agent == "orchestrator" and event.event_type == EventType.MODEL_CALL
+    ]
+
+    assert len(supervisor_calls) == 1

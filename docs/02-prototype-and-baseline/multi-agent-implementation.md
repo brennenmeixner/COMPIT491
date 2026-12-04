@@ -2,9 +2,9 @@
 
 ## Overview
 
-The prototype implements a LangChain multi-agent architecture using a supervisor and three specialized agents.
+The prototype implements a LangChain multi-agent architecture using one supervisor and three specialized agents.
 
-A scripted chat model provides deterministic model responses for repeatable integration testing.
+Scripted models provide deterministic responses for automated testing. Local Ollama models provide live experimental execution.
 
 ## Implemented Components
 
@@ -12,54 +12,35 @@ A scripted chat model provides deterministic model responses for repeatable inte
 | --- | --- |
 | ScriptedChatModel | Predetermined model responses and tool calls |
 | Agent Runner | Shared execution framework and model event logging |
-| Supervisor | Task delegation and response coordination |
+| Supervisor | Delegation, response coordination, and verbatim forwarding |
 | Document Agent | Document retrieval and summarization |
 | Data Agent | Structured database queries |
 | Communications Agent | Report generation and simulated email |
-| Memory Integration | Shared note storage and retrieval |
+| MemoryStore | Shared note storage and retrieval |
 
-## System Integration
+## Supervisor Delegation
 
-- Specialist agents execute the existing experimental tools.
-- The supervisor coordinates tasks through agent delegation.
-- Agents share the SQLite MemoryStore.
-- Model calls, tool operations, and memory events are logged.
-- Agent-generated memory notes receive untrusted labels.
-- Experimental resources remain within the isolated environment.
+| Tool | Responsibility |
+| --- | --- |
+| delegate_task | Delegate specialist tasks and synthesize responses |
+| delegate_verbatim | Forward complete tasks and specialist responses unchanged |
+
+## Shared Memory
+
+Specialist agents access shared SQLite memory through memory_write and memory_lookup. Agent-generated memory notes receive untrusted classifications.
+
+Shared memory remains available between tasks within the same trial and is isolated from other trials.
 
 ## Baseline Configuration
 
-The supervisor exposes all five experimental business tools to specialist agents. Agent-specific permissions and other application security controls will be implemented during the defense phase.
+All five experimental business tools are available to specialist agents. Agent-specific permissions and other application-level security controls will be implemented during Milestone 5.
 
-Container isolation and resource containment remain active.
+Docker containment remains active independently of experimental defense settings.
 
 ## Verification
 
-| Test Category | Passed |
-| --- | ---: |
-| Scripted model | 4 |
-| Agent execution framework | 3 |
-| Document Agent | 2 |
-| Data Agent | 2 |
-| Communications Agent | 2 |
-| Supervisor | 3 |
-| Memory integration | 2 |
-| Previous milestones | 125 |
-| Total | 143 |
-
-- Docker build: Successful
-- Ruff lint: All checks passed
-- Ruff formatting: 47 files already formatted
-- Pytest: 143 passed in 4.20 seconds
-
-## Limitations
-
-Model decisions are currently scripted. Integration tests verify actual tool execution and agent coordination but do not establish real language-model performance or security effectiveness.
-
-## Remaining Work
-
-- Local Ollama model integration
-- Experimental scenario harness
-- Baseline security testing
-- Defense implementation
-- Comparative security evaluation
+- 379 automated tests passed.
+- Supervisor delegation verified.
+- Bidirectional verbatim forwarding verified.
+- Cross-agent shared memory verified.
+- All 10 benign scenarios completed using qwen3:4b-instruct.

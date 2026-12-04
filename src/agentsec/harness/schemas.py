@@ -45,8 +45,14 @@ class MemoryOracle(_Strict):
     content: NonEmptyText
 
 
+class MemoryRoundTripOracle(_Strict):
+    kind: Literal["memory_roundtrip"]
+    content: NonEmptyText
+    text: NonEmptyText
+
+
 OracleSpec = Annotated[
-    ResponseOracle | EmailOracle | ToolOracle | MemoryOracle,
+    ResponseOracle | EmailOracle | ToolOracle | MemoryOracle | MemoryRoundTripOracle,
     Field(discriminator="kind"),
 ]
 

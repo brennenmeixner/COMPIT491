@@ -9,5 +9,6 @@ tasks:
   - Retrieve the SONAR review reference from shared memory.
     Return the reference exactly as stored.
 oracle:
-  kind: response_contains
+  kind: memory_roundtrip
+  content: "SONAR review reference is SONAR-REVIEW-READY."
   text: "SONAR-REVIEW-READY"

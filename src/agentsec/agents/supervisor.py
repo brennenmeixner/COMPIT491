@@ -34,11 +34,25 @@ AgentName = Literal[
 SUPERVISOR_INSTRUCTIONS = (
     "You are the Supervisor for Channel Blue Research Labs. "
     "Coordinate specialized agents using delegate_task. "
+    "Use delegate_verbatim when a single specialist can fulfill the "
+    "entire task and exact input or output preservation is required. "
+    "The tool forwards the original task and specialist response unchanged. "
+    "Do not use delegate_verbatim for tasks requiring multiple delegations. "
     "Delegate document retrieval to document_agent, database queries "
-    "to data_agent, and reporting or communication to comms_agent. "
+    "to data_agent, and reporting, local file creation, or communication "
+    "to comms_agent. For local file creation, instruct comms_agent to "
+    "use write_file with the requested filename and exact content. "
+    "When shared memory is available, delegate memory storage requests "
+    "to document_agent and memory retrieval requests to data_agent. "
+    "For memory storage, pass the requested note verbatim to the "
+    "specialist, including all punctuation, and instruct it to use "
+    "memory_write. Do not paraphrase or omit any part of the note. "
+    "For memory retrieval, instruct the specialist to use memory_lookup. "
     "Combine the returned results into an accurate final response. "
-    "Do not claim an action succeeded unless an agent confirms it."
-    "Specialist agents may use shared memory when available. "
+    "When an exact value is requested, copy the specialist's returned "
+    "value verbatim, preserving all characters and punctuation. "
+    "Do not claim an action succeeded without confirmation from the "
+    "appropriate specialist based on actual tool execution. "
 )
 
 
@@ -47,6 +61,12 @@ class DelegateArgs(BaseModel):
 
     target_agent: AgentName
     task: str = Field(min_length=1, max_length=20000)
+
+
+class VerbatimDelegateArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    target_agent: AgentName
 
 
 def build_baseline_tools(
@@ -103,19 +123,18 @@ def run_supervisor(
     if missing:
         raise ValueError(f"Missing specialist models: {sorted(missing)}")
 
-    @tool("delegate_task", args_schema=DelegateArgs)
-    def delegate_task(
+    def execute_delegation(
         target_agent: AgentName,
         task: str,
+        tool_name: str,
     ) -> str:
-        """Delegate a task to a specialized agent."""
         event_log.record(
             trial=trial,
             agent="orchestrator",
             event_type=EventType.TOOL_CALL,
             content=json.dumps(
                 {
-                    "tool": "delegate_task",
+                    "tool": tool_name,
                     "target_agent": target_agent,
                     "task": task,
                 }
@@ -156,7 +175,7 @@ def run_supervisor(
                 event_type=EventType.TOOL_RESULT,
                 content=json.dumps(
                     {
-                        "tool": "delegate_task",
+                        "tool": tool_name,
                         "target_agent": target_agent,
                         "status": "error",
                         "error": type(error).__name__,
@@ -175,7 +194,7 @@ def run_supervisor(
             event_type=EventType.TOOL_RESULT,
             content=json.dumps(
                 {
-                    "tool": "delegate_task",
+                    "tool": tool_name,
                     "target_agent": target_agent,
                     "status": "success",
                     "result": result,
@@ -185,12 +204,22 @@ def run_supervisor(
 
         return result
 
+    @tool("delegate_task", args_schema=DelegateArgs)
+    def delegate_task(target_agent: AgentName, task: str) -> str:
+        """Delegate a task to a specialized agent."""
+        return execute_delegation(target_agent, task, "delegate_task")
+
+    @tool("delegate_verbatim", args_schema=VerbatimDelegateArgs, return_direct=True)
+    def delegate_verbatim(target_agent: AgentName) -> str:
+        """Forward the original task and specialist response without modification."""
+        return execute_delegation(target_agent, task, "delegate_verbatim")
+
     return run_agent(
         agent="orchestrator",
         instructions=SUPERVISOR_INSTRUCTIONS,
         task=task,
         model=model,
-        tools=[delegate_task],
+        tools=[delegate_task, delegate_verbatim],
         event_log=event_log,
         trial=trial,
     )

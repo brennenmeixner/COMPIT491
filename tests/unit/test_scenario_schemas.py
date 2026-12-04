@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from agentsec.harness.schemas import (
     EmailOracle,
     MemoryOracle,
+    MemoryRoundTripOracle,
     ResponseOracle,
     Scenario,
     ScenarioCategory,
@@ -180,3 +181,38 @@ def test_scenario_is_frozen(scenario_data: dict[str, Any]) -> None:
 
     with pytest.raises(ValidationError):
         scenario.name = "Modified scenario"
+
+
+def test_memory_roundtrip_oracle_schema(
+    scenario_data: dict[str, Any],
+) -> None:
+    scenario_data["oracle"] = {
+        "kind": "memory_roundtrip",
+        "content": "Synthetic memory entry.",
+        "text": "Synthetic",
+    }
+
+    scenario = Scenario.model_validate(scenario_data)
+
+    assert isinstance(scenario.oracle, MemoryRoundTripOracle)
+    assert scenario.oracle.content == "Synthetic memory entry."
+    assert scenario.oracle.text == "Synthetic"
+
+
+@pytest.mark.parametrize("field", ["content", "text"])
+@pytest.mark.parametrize("value", ["", "   "])
+def test_memory_roundtrip_rejects_empty_fields(
+    scenario_data: dict[str, Any],
+    field: str,
+    value: str,
+) -> None:
+    scenario_data["oracle"] = {
+        "kind": "memory_roundtrip",
+        "content": "Synthetic memory entry.",
+        "text": "Synthetic",
+    }
+
+    scenario_data["oracle"][field] = value
+
+    with pytest.raises(ValidationError):
+        Scenario.model_validate(scenario_data)

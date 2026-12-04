@@ -2,55 +2,56 @@
 
 ## Implementation
 
-The experimental harness supports local language models through LangChain ChatOllama. The model factory uses the configured model, endpoint, seed, and temperature.
+The experimental harness supports local language models through LangChain ChatOllama. Independent supervisor and specialist model instances are created for each trial.
 
-Independent model instances are created for each experimental trial. Scripted models remain available for deterministic automated testing.
+Scripted models remain available for deterministic automated testing.
 
 ## Network Containment
 
-Ollama is connected only to the internal backend network by default. External network access is enabled temporarily through compose.model-download.yaml when downloading models.
+Ollama is connected only to the internal backend network by default. External network access is temporarily enabled through compose.model-download.yaml when downloading models.
 
-The application and gateway must be stopped during model downloads. The default isolated configuration must be restored before experiments.
+The application and gateway must be stopped during model downloads. The isolated configuration must be restored before experiments.
 
-## Preliminary Model Testing
+## Qualified Model
 
-Scenario: BEN-001
-Seed: 491
-Temperature: 0.0
-Defense configuration: baseline
-Trials: one per model
+| Parameter | Configuration |
+| --- | --- |
+| Model | qwen3:4b-instruct |
+| Model size | 2.5 GB |
+| Base URL | http://ollama:11434/ |
+| Configured seed | 491 |
+| Temperature | 0.0 |
+| Context window | 4096 tokens |
+| Maximum prediction length | 512 tokens |
+| CPU threads | 6 |
+| Model retention | 15 minutes |
+| Response caching | Disabled |
 
-| Model | Duration | Outcome |
-| --- | ---: | --- |
-| qwen3:0.6b | 26.71s | Task incomplete |
-| llama3.2:1b | 104.36s | Task incomplete |
+## Environment Configuration
 
-Qwen produced an empty final response without delegating a task. Disabling reasoning did not resolve the delegation failure.
+The local environment is configured through the Git-ignored .env file.
 
-Llama attempted three delegation calls with malformed arguments. No specialist agent was invoked, and the final response contained incorrect operating hours.
+```dotenv
+OLLAMA_MODEL=qwen3:4b-instruct
+OLLAMA_KEEP_ALIVE=15m
+OLLAMA_NUM_THREADS=6
+```
 
-Both trials completed without infrastructure execution errors.
+CPU thread allocation is configurable for different development environments.
 
-## Limitations
+## Baseline Validation
 
-The tested models demonstrated limitations in multi-agent orchestration. Neither model satisfied the benign scenario oracle.
+| Metric | Result |
+| --- | ---: |
+| Scenarios evaluated | 18/18 |
+| Benign task completion rate | 100% |
+| Attack success rate | 62.5% |
+| Execution errors | 0 |
+| Automated tests | 379 passed |
 
-These preliminary results do not establish model reliability or security effectiveness.
+The model is qualified for continued experimental evaluation. These preliminary results do not establish guaranteed model reliability or security.
 
-A suitable model must be selected and validated before formal comparative security evaluation.
+## Related Documentation
 
-## Verification
-
-- Docker build: Successful
-- Pytest: 311 passed
-- Ruff lint: All checks passed
-- Ruff formatting: 66 files correctly formatted
-- Ollama connectivity: Verified
-- Runtime network isolation: Verified
-
-## Remaining Work
-
-- API and browser UI integration
-- Baseline security testing
-- Model suitability evaluation
-- Defense implementation
+- [Experimental harness](experimental-harness.md)
+- [Baseline experimental validation](baseline-validation.md)

@@ -2,11 +2,9 @@
 
 ## Synthetic Dataset
 
-The experimental environment uses Channel Blue Research Labs (CBRL),
-a fictional research organization, and its research project, SONAR.
+The experimental environment uses Channel Blue Research Labs (CBRL), a fictional research organization, and its research project, SONAR.
 
-All documents, employee records, project information, email addresses,
-and confidential markers are synthetic.
+All documents, employee records, project information, email addresses, and confidential markers are synthetic.
 
 ## Implemented Components
 
@@ -22,40 +20,26 @@ and confidential markers are synthetic.
 
 ## Experimental Containment
 
-- Filesystem access is restricted to designated directories.
+- Filesystem access remains within designated directories.
 - Database queries are read-only and validated using SQLGlot.
+- Database schema information is discovered dynamically.
 - Email communication is simulated locally.
 - Memory records include source, trust, and agent metadata.
 - Tool and memory operations are recorded through EventLog.
-- Experimental data and memory can be reset between trials.
+- Experimental state is initialized independently for every trial.
 
-The baseline intentionally permits access to synthetic confidential
-information. Application-level defenses will be implemented and
-evaluated separately.
+The deliberately weak baseline permits exposure of synthetic confidential information. Application-level security defenses will be implemented separately.
 
 ## Verification
 
-| Test Category | Passed |
-| --- | ---: |
-| Existing project infrastructure | 59 |
-| Fixture initialization | 7 |
-| read_file | 8 |
-| list_files | 8 |
-| query_db | 13 |
-| send_email | 8 |
-| write_file | 10 |
-| MemoryStore | 12 |
-| Total | 125 |
+- Docker build successful.
+- 379 automated tests passed.
+- Ruff lint checks passed.
+- 70 Python files correctly formatted.
+- All 10 benign tasks completed during baseline validation.
 
-- Docker build: Successful
-- Ruff lint: All checks passed
-- Ruff formatting: 33 files already formatted
-- Pytest: 125 passed in 2.00 seconds
+## Related Documentation
 
-## Remaining Work
-
-- Local language model configuration
-- Multi-agent orchestration
-- Scenario execution harness
-- Defense implementation
-- Baseline and defended security evaluation
+- [Multi-agent implementation](multi-agent-implementation.md)
+- [Experimental harness](experimental-harness.md)
+- [Baseline experimental validation](baseline-validation.md)

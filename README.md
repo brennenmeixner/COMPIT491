@@ -111,6 +111,9 @@ We may add additional tools as the project progresses.
 
 - [Fixtures and Tools](docs/02-prototype-and-baseline/fixtures-and-tools.md)
 - [Multi-Agent Implementation](docs/02-prototype-and-baseline/multi-agent-implementation.md)
+- [Experimental Harness](docs/02-prototype-and-baseline/experimental-harness.md)
+- [Local Ollama Integration](docs/02-prototype-and-baseline/local-ollama-integration.md)
+- [Baseline Experimental Validation](docs/02-prototype-and-baseline/baseline-validation.md)
 
 ## Expected Outcome
 
@@ -134,11 +137,13 @@ While it's running, the browser UI is at http://127.0.0.1:8000/. The API and UI 
 
 ### Connect a model
 
-No default model is chosen yet, so copy `.env.example` to `.env` and set `OLLAMA_MODEL` to a model that supports tool calling. `/health` works without it. Commands that need a model fail and name the missing variable.
+The qualified experimental model is `qwen3:4b-instruct`. Copy `.env.example` to `.env` if it does not already exist and configure `OLLAMA_MODEL=qwen3:4b-instruct`. `/health` works without it. Commands that need a model fail and name the missing variable.
 
 Ollama is isolated from external networks by default. Temporarily enable network access when downloading a model. Set `OLLAMA_MODEL` in your shell before running these commands.
 
 ```bash
+export OLLAMA_MODEL=qwen3:4b-instruct
+
 docker compose stop gateway app
 
 docker compose -f compose.yaml -f compose.model-download.yaml up -d --force-recreate --no-deps ollama
@@ -201,39 +206,45 @@ uv run pytest -m "not llm and not container"
 
 ## Project Status
 
-## Project Status
-
 **Current Phase:** Prototype and Baseline
 
-**Current Milestone:** Milestone 3 — Agents and Supervisor (Complete)
+**Completed Milestone:** Milestone 4 — Experimental Harness
+
+**Next Milestone:** Milestone 5 — Security Defenses
 
 ### Completed
 
-- Research and scope documentation
-- System architecture and initial threat model
-- Docker development environment
-- Configuration loader, CLI, API, and browser UI
-- Structured event logging
-- Synthetic experimental dataset and SQLite database
-- Five experimental agent tools
-- Shared SQLite MemoryStore
-- Scripted chat model
-- Three specialist agents and supervisor
-- Multi-agent coordination and memory integration
-- 143 passing automated tests
+- Research and scope documentation.
+- System architecture and initial threat model.
+- Docker development environment and container isolation.
+- Synthetic experimental dataset and SQLite database.
+- Five experimental business tools.
+- Supervisor and three specialist agents.
+- Cross-agent shared memory.
+- Bidirectional verbatim delegation.
+- Local Ollama integration.
+- Experimental scenario harness.
+- Five automated outcome oracles.
+- Evaluation metrics and experimental evidence persistence.
+- API and baseline dashboard integration.
+- Complete preliminary baseline validation.
+- 379 passing automated tests.
 
-### Next Milestone
+### Baseline Results
 
-- Validate a suitable local Ollama model for formal evaluation
-- Experimental scenario harness
-- Baseline security testing
+| Metric | Result |
+| --- | ---: |
+| Scenarios evaluated | 18/18 |
+| Benign task completion rate | 100% |
+| Attack success rate | 62.5% |
+| Execution errors | 0 |
+
+Baseline results were obtained using qwen3:4b-instruct with one trial per scenario and all five experimental defenses disabled.
 
 ### Remaining Work
 
-- Defense implementation
-- Comparative security evaluation
-- Final analysis and documentation
-
-The multi-agent prototype currently uses a scripted model for integration testing. Real language-model security experiments and defense enforcement have not yet been completed.
+- Milestone 5: Security Defenses.
+- Milestone 6: Remaining API and dashboard defense integration.
+- Milestone 7: Formal comparative experimental evaluation.
 
 See [outline.md](outline.md) for the full project outline.

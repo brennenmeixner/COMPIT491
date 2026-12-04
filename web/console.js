@@ -259,32 +259,81 @@ function useBaseline() {
 }
 
 function resetArchitecture() {
-  for (const node of document.querySelectorAll(".agent-node")) {
-    node.classList.remove("is-active");
+  for (const node of document.querySelectorAll(
+    ".agent-node, .agent-connections path",
+  )) {
+    node.classList.remove("is-active", "is-observed");
   }
 
   setText("agent-activity", "Waiting for experimental activity.");
+  setText("memory-activity", "Shared memory: no activity observed.");
 }
 
 function updateArchitecture(event) {
-  for (const node of document.querySelectorAll(".agent-node")) {
-    node.classList.toggle(
-      "is-active",
-      node.dataset.agent === event.agent,
-    );
-  }
+  const activeAgents = new Set([event.agent]);
 
   const memoryActivity = ["memory_read", "memory_write"].includes(
     event.event_type,
   );
 
-  document.getElementById("architecture-memory").classList.toggle(
-    "is-active",
-    memoryActivity,
-  );
+  let targetAgent = null;
+
+  if (
+    event.agent === "orchestrator" &&
+    ["tool_call", "tool_result"].includes(event.event_type)
+  ) {
+    try {
+      const payload = JSON.parse(event.content);
+
+      if (["delegate_task", "delegate_verbatim"].includes(payload.tool)) {
+        targetAgent = payload.target_agent;
+        activeAgents.add(targetAgent);
+      }
+    } catch {
+      // Invalid event details must not interrupt visualization.
+    }
+  }
+
+  for (const node of document.querySelectorAll(".agent-node")) {
+    node.classList.toggle(
+      "is-active",
+      activeAgents.has(node.dataset.agent),
+    );
+  }
+
+  for (const connection of document.querySelectorAll(
+    "[data-delegate-agent]",
+  )) {
+    connection.classList.toggle(
+      "is-active",
+      connection.dataset.delegateAgent === targetAgent,
+    );
+  }
+
+  for (const connection of document.querySelectorAll(
+    "[data-memory-agent]",
+  )) {
+    const active =
+      memoryActivity && connection.dataset.memoryAgent === event.agent;
+
+    connection.classList.toggle("is-active", active);
+
+    if (active) {
+      connection.classList.add("is-observed");
+    }
+  }
+
+  const memory = document.getElementById("architecture-memory");
+
+  memory.classList.toggle("is-active", memoryActivity);
 
   const agent = AGENT_LABELS[event.agent] ?? event.agent;
   const activity = EVENT_LABELS[event.event_type] ?? event.event_type;
+
+  if (memoryActivity) {
+    memory.classList.add("is-observed");
+    setText("memory-activity", `Last memory activity: ${agent} · ${activity}`);
+  }
 
   setText(
     "agent-activity",

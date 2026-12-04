@@ -533,6 +533,29 @@ input {
   fill: var(--ok);
 }
 
+.agent-connections path.is-active {
+  stroke: var(--ok);
+  stroke-width: 2;
+  opacity: 1;
+}
+
+.memory-connection.is-observed:not(.is-active) {
+  stroke: var(--ok);
+  opacity: 0.65;
+}
+
+.agent-node.is-observed:not(.is-active) rect {
+  stroke: var(--ok);
+  stroke-dasharray: 4 3;
+}
+
+#memory-activity {
+  display: block;
+  font-size: 11px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
 #agent-activity {
   margin-left: auto;
   font-size: 11px;
