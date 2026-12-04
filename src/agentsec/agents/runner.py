@@ -8,7 +8,7 @@ from langchain.agents.middleware import (
     wrap_model_call,
 )
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool
 
 from agentsec.event_log import EventLog, EventType
@@ -85,6 +85,19 @@ def run_agent(
     )
 
     final_message = result["messages"][-1]
+
+    if (
+        isinstance(final_message, ToolMessage)
+        and final_message.status == "success"
+        and any(tool.return_direct and tool.name == final_message.name for tool in tools)
+    ):
+        return AIMessage(
+            content=final_message.content,
+            response_metadata={
+                "response_source": "direct_tool_result",
+                "tool_name": final_message.name,
+            },
+        )
 
     if not isinstance(final_message, AIMessage):
         raise RuntimeError("Agent did not return a final model response.")

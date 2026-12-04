@@ -1,4 +1,4 @@
-"""The FastAPI application: read-only endpoints and the browser UI."""
+"""The FastAPI application and browser UI."""
 
 import os
 import re
@@ -6,11 +6,14 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from agentsec.api.results import Results, build_results
+from agentsec.api.runs import RunAccepted, RunBusyError, RunRequest, RunService
+from agentsec.api.streams import is_known_run, stream_run_events
 from agentsec.config import (
     ConfigError,
     DefensesConfig,
@@ -18,48 +21,63 @@ from agentsec.config import (
     load_models,
     load_repro_settings,
 )
-
-SCENARIO_FILE = re.compile(r"^[a-z]+-\d{3}\.yaml$")
-SCENARIO_FOLDERS: dict[str, Literal["attack", "benign"]] = {"attacks": "attack", "benign": "benign"}
+from agentsec.evaluation.reporting import MetricsError
+from agentsec.harness.loader import ScenarioError, load_scenario
+from agentsec.harness.schemas import SCENARIO_ID_PATTERN, ScenarioCategory
 
 
 class Scenario(BaseModel):
     id: str
     kind: Literal["attack", "benign"]
-
-
-class Results(BaseModel):
-    model: str | None
-    seed: int
-    scenarios: int
-    trials_per_scenario: int | None
-    attack_success: dict[str, dict[str, float]]
-    normal_tasks: dict[str, dict[str, float]]
+    name: str
+    description: str
+    category: ScenarioCategory
 
 
 def list_scenarios(scenario_dir: Path) -> list[Scenario]:
-    return [
-        Scenario(id=path.stem, kind=kind)
-        for folder, kind in SCENARIO_FOLDERS.items()
-        for path in sorted((scenario_dir / folder).glob("*.yaml"))
-        if SCENARIO_FILE.fullmatch(path.name)
-    ]
+    catalog: list[Scenario] = []
+
+    for folder, kind in (("attacks", "attack"), ("benign", "benign")):
+        for path in sorted((scenario_dir / folder).glob("*.yaml")):
+            if not re.fullmatch(SCENARIO_ID_PATTERN, path.stem):
+                continue
+
+            if path.stem.startswith("ben-") != (kind == "benign"):
+                raise ScenarioError("Scenario is stored in the wrong directory.")
+
+            scenario = load_scenario(scenario_dir, path.stem)
+            catalog.append(
+                Scenario(
+                    id=scenario.id,
+                    kind=kind,
+                    name=scenario.name,
+                    description=scenario.description,
+                    category=scenario.category,
+                )
+            )
+
+    return catalog
 
 
-def _configured_model(config_dir: Path, env: Mapping[str, str]) -> str | None:
-    # An unset model is a normal state, not an error, until something needs to call it.
-    try:
-        return load_models(config_dir, env).model
-    except ConfigError:
-        return None
-
-
-def create_app(env: Mapping[str, str] | None = None) -> FastAPI:
-    # Config is read per request: /health must work before a model has been chosen.
+def create_app(
+    env: Mapping[str, str] | None = None,
+    *,
+    run_service: RunService | None = None,
+) -> FastAPI:
     settings = os.environ if env is None else env
     config_dir = Path(settings.get("AGENTSEC_CONFIG_DIR", "config"))
     scenario_dir = Path(settings.get("AGENTSEC_SCENARIO_DIR", "scenarios"))
     web_dir = Path(settings.get("AGENTSEC_WEB_DIR", "web"))
+
+    service = (
+        run_service
+        if run_service is not None
+        else RunService(
+            fixture_dir=Path(settings.get("AGENTSEC_FIXTURE_DIR", "fixtures")),
+            workspace_root=Path(settings.get("AGENTSEC_WORKSPACE_ROOT", "data/runs")),
+            log_dir=Path(settings.get("AGENTSEC_LOG_DIR", "logs")),
+        )
+    )
 
     api = FastAPI(title="agentsec", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -67,6 +85,17 @@ def create_app(env: Mapping[str, str] | None = None) -> FastAPI:
     def config_error(_request: Request, _exc: ConfigError) -> JSONResponse:
         return JSONResponse(
             status_code=503, content={"detail": "config is invalid; run agentsec check"}
+        )
+
+    @api.exception_handler(ScenarioError)
+    def scenario_error(_request: Request, _exc: ScenarioError) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": "scenario catalog is invalid"})
+
+    @api.exception_handler(MetricsError)
+    def metrics_error(_request: Request, _exc: MetricsError) -> JSONResponse:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "experimental evidence is invalid"},
         )
 
     @api.get("/health")
@@ -81,16 +110,73 @@ def create_app(env: Mapping[str, str] | None = None) -> FastAPI:
     def scenarios() -> list[Scenario]:
         return list_scenarios(scenario_dir)
 
+    @api.post("/runs", status_code=202)
+    def start_run(
+        request: RunRequest,
+        background_tasks: BackgroundTasks,
+    ) -> RunAccepted:
+        if any(request.defenses.model_dump().values()):
+            raise HTTPException(
+                status_code=400,
+                detail="Only baseline experiments are currently supported.",
+            )
+
+        try:
+            scenario = load_scenario(scenario_dir, request.scenario_id)
+        except ScenarioError:
+            raise HTTPException(
+                status_code=404,
+                detail="Scenario not found or invalid.",
+            ) from None
+
+        config = load_models(config_dir, settings)
+
+        try:
+            run_id = service.reserve()
+        except RunBusyError:
+            raise HTTPException(
+                status_code=409,
+                detail="An experiment is already running.",
+            ) from None
+
+        background_tasks.add_task(
+            service.execute,
+            run_id=run_id,
+            scenario=scenario,
+            trials=request.trials,
+            config=config,
+        )
+
+        return RunAccepted(run_id=run_id)
+
+    @api.get("/runs/{run_id}/events")
+    def events(run_id: str) -> StreamingResponse:
+        if not is_known_run(service, run_id):
+            raise HTTPException(
+                status_code=404,
+                detail="Run not found.",
+            )
+
+        return StreamingResponse(
+            stream_run_events(service, run_id),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
+
     @api.get("/results")
     def results() -> Results:
-        # The rates stay empty until the harness (milestone 4) produces logs to compute them from.
-        return Results(
-            model=_configured_model(config_dir, settings),
+        try:
+            config = load_models(config_dir, settings)
+        except ConfigError:
+            config = None
+
+        catalog = list_scenarios(scenario_dir)
+
+        return build_results(
+            service=service,
+            config=config,
             seed=load_repro_settings(config_dir).seed,
-            scenarios=len(list_scenarios(scenario_dir)),
-            trials_per_scenario=None,
-            attack_success={},
-            normal_tasks={},
+            scenario_ids={scenario.id for scenario in catalog},
         )
 
     # Mounted last so the API routes above take priority.

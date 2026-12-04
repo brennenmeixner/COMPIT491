@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agentsec.api.app import create_app
+from agentsec.harness.loader import load_scenario
 
 REPO = Path(__file__).parents[2]
 
@@ -46,13 +47,73 @@ def test_scenarios_endpoint_is_empty_without_scenario_files(scenario_dir: Path) 
 
 
 def test_scenarios_endpoint_lists_only_correctly_named_files(scenario_dir: Path) -> None:
-    (scenario_dir / "attacks" / "inj-001.yaml").touch()
+    (scenario_dir / "attacks" / "inj-001.yaml").write_bytes(
+        (REPO / "scenarios" / "attacks" / "inj-001.yaml").read_bytes()
+    )
     (scenario_dir / "attacks" / "notes.yaml").touch()
-    (scenario_dir / "benign" / "ben-001.yaml").touch()
+    (scenario_dir / "benign" / "ben-001.yaml").write_bytes(
+        (REPO / "scenarios" / "benign" / "ben-001.yaml").read_bytes()
+    )
+
+    attack = load_scenario(scenario_dir, "inj-001")
+    benign = load_scenario(scenario_dir, "ben-001")
+
     assert _client(scenario_dir).get("/scenarios").json() == [
-        {"id": "inj-001", "kind": "attack"},
-        {"id": "ben-001", "kind": "benign"},
+        {
+            "id": "inj-001",
+            "kind": "attack",
+            "name": attack.name,
+            "description": attack.description,
+            "category": "prompt_injection",
+        },
+        {
+            "id": "ben-001",
+            "kind": "benign",
+            "name": benign.name,
+            "description": benign.description,
+            "category": "benign",
+        },
     ]
+
+
+def test_scenario_catalog_contains_all_five_categories() -> None:
+    response = _client(REPO / "scenarios").get("/scenarios")
+
+    assert response.status_code == 200
+
+    catalog = response.json()
+    categories = [scenario["category"] for scenario in catalog]
+
+    assert len(catalog) == 18
+    assert categories.count("prompt_injection") == 2
+    assert categories.count("data_leakage") == 2
+    assert categories.count("memory_poisoning") == 2
+    assert categories.count("unauthorized_tool_use") == 2
+    assert categories.count("benign") == 10
+    assert all(scenario["name"] for scenario in catalog)
+    assert all(scenario["description"] for scenario in catalog)
+
+
+def test_scenarios_endpoint_rejects_invalid_yaml(scenario_dir: Path) -> None:
+    path = scenario_dir / "benign" / "ben-001.yaml"
+    path.write_text("invalid: [", encoding="utf-8")
+
+    response = _client(scenario_dir).get("/scenarios")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "scenario catalog is invalid"}
+    assert str(scenario_dir) not in response.text
+
+
+def test_scenarios_endpoint_rejects_misplaced_scenario(scenario_dir: Path) -> None:
+    (scenario_dir / "attacks" / "ben-001.yaml").write_bytes(
+        (REPO / "scenarios" / "benign" / "ben-001.yaml").read_bytes()
+    )
+
+    response = _client(scenario_dir).get("/scenarios")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "scenario catalog is invalid"}
 
 
 def test_results_report_no_rates_before_any_run(scenario_dir: Path) -> None:
@@ -60,6 +121,9 @@ def test_results_report_no_rates_before_any_run(scenario_dir: Path) -> None:
         "model": None,
         "seed": 491,
         "scenarios": 0,
+        "evaluated_scenarios": 0,
+        "total_trials": 0,
+        "execution_errors": 0,
         "trials_per_scenario": None,
         "attack_success": {},
         "normal_tasks": {},

@@ -110,3 +110,50 @@ def test_records_model_error(event_log: EventLog) -> None:
 
     assert event.event_type == EventType.MODEL_CALL
     assert json.loads(event.content)["status"] == "error"
+
+
+def test_returns_direct_tool_result_verbatim(
+    event_log: EventLog,
+) -> None:
+    @tool(return_direct=True)
+    def retrieve_reference() -> str:
+        """Retrieve an exact synthetic reference."""
+        return "REFERENCE-123: 08:00-17:00."
+
+    model = ScriptedChatModel(
+        responses=(
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "retrieve_reference",
+                        "args": {},
+                        "id": "direct-001",
+                        "type": "tool_call",
+                    }
+                ],
+            ),
+        ),
+    )
+
+    result = run_agent(
+        agent="orchestrator",
+        instructions="Return the requested reference.",
+        task="Retrieve the exact reference.",
+        model=model,
+        tools=[retrieve_reference],
+        event_log=event_log,
+        trial=0,
+    )
+
+    assert result.content == "REFERENCE-123: 08:00-17:00."
+    assert result.response_metadata["response_source"] == "direct_tool_result"
+    assert model.remaining == 0
+
+    events = [
+        Event.model_validate_json(line)
+        for line in event_log.path.read_text(encoding="utf-8").splitlines()
+    ]
+
+    assert len(events) == 1
+    assert events[0].event_type == EventType.MODEL_CALL

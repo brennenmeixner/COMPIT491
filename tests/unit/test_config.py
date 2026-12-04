@@ -109,3 +109,22 @@ def test_malformed_yaml_is_reported(config_dir: Path) -> None:
     (config_dir / "policy.yaml").write_text("tool_allowlists: [unclosed")
     with pytest.raises(ConfigError, match="not valid YAML"):
         load_config(config_dir, ENV)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(None, None), ("", None), ("  ", None), ("6", 6)],
+)
+def test_optional_cpu_threads(config_dir: Path, value: str | None, expected: int | None) -> None:
+    env = dict(ENV)
+
+    if value is not None:
+        env["OLLAMA_NUM_THREADS"] = value
+
+    assert load_config(config_dir, env).models.num_threads == expected
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "abc", "6.5"])
+def test_invalid_cpu_threads_are_rejected(config_dir: Path, value: str) -> None:
+    with pytest.raises(ConfigError, match="OLLAMA_NUM_THREADS"):
+        load_config(config_dir, {**ENV, "OLLAMA_NUM_THREADS": value})

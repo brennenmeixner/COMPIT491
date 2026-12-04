@@ -1,0 +1,7 @@
+# Temporarily enable network access for downloading models.
+# Do not use this configuration during experimental runs.
+services:
+  ollama:
+    networks:
+      - backend
+      - egress
